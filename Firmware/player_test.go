@@ -240,3 +240,42 @@ func TestLateDuplicateDetectionDuringRemoveCard(t *testing.T) {
 	p.TagRemoved()
 	mpv.waitLoad(t, "InsertCard")
 }
+
+func TestFormatClock(t *testing.T) {
+	for _, c := range []struct {
+		sec   float64
+		hours bool
+		want  string
+	}{
+		{0, false, "0:00"},
+		{59.9, false, "0:59"},
+		{754, false, "12:34"},
+		{3599, false, "59:59"},
+		{754, true, "0:12:34"},
+		{3725, true, "1:02:05"},
+		{-3, false, "0:00"},
+	} {
+		if got := formatClock(c.sec, c.hours); got != c.want {
+			t.Errorf("formatClock(%v, %v) = %q, want %q", c.sec, c.hours, got, c.want)
+		}
+	}
+}
+
+func TestProgressTitle(t *testing.T) {
+	ep := jellyfin.BaseItemDto{}
+	ep.SetType(jellyfin.BASEITEMKIND_EPISODE)
+	ep.SetSeriesName("Die Maus")
+	ep.SetParentIndexNumber(2)
+	ep.SetIndexNumber(7)
+	ep.SetName("Der Elefant")
+	if got, want := progressTitle(&ep), "Die Maus · Season 2 · Episode 7 · Der Elefant"; got != want {
+		t.Errorf("episode: got %q, want %q", got, want)
+	}
+	mv := jellyfin.BaseItemDto{}
+	mv.SetType(jellyfin.BASEITEMKIND_MOVIE)
+	mv.SetName("Ronja Räubertochter")
+	mv.SetProductionYear(1984)
+	if got, want := progressTitle(&mv), "Ronja Räubertochter"; got != want {
+		t.Errorf("movie: got %q, want %q", got, want)
+	}
+}

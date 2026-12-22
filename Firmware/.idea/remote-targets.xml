@@ -16,6 +16,20 @@
           </config>
         </ContributedStateBase>
       </target>
+      <target name="Toony Dev" type="ssh/sftp" uuid="4468b9d6-5567-4c5f-b210-f5917c062a87">
+        <config>
+          <option name="projectRootOnTarget" value="/home/toony/Firmware" />
+          <option name="serverName" value="toony@dev.toony.clsn.ch:22" />
+          <option name="useRsync" value="true" />
+        </config>
+        <ContributedStateBase type="GoLanguageRuntime">
+          <config>
+            <option name="goPath" value="/home/toony/go" />
+            <option name="goRoot" value="/usr/local/go/bin/go" />
+            <option name="goVersion" value="go1.27.4 linux/arm64" />
+          </config>
+        </ContributedStateBase>
+      </target>
     </targets>
   </component>
 </project>
