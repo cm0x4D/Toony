@@ -76,6 +76,8 @@ type Player struct {
 
 	infoTimer *time.Timer // hides the season/episode caption; guarded by mu
 
+	progress progressState // progress bar while paused or after a seek; guarded by mu
+
 	// unknownUID is the unknown tag whose QR code is on screen; re-detections
 	// of it (read dropouts) do not look it up again.
 	unknownUID string
@@ -128,6 +130,8 @@ func (p *Player) Run(ctx context.Context) error {
 
 	tick := time.NewTicker(positionInterval)
 	defer tick.Stop()
+	progressTick := time.NewTicker(progressRefresh)
+	defer progressTick.Stop()
 
 	for {
 		select {
@@ -140,6 +144,8 @@ func (p *Player) Run(ctx context.Context) error {
 			p.handleEvent(ev)
 		case <-tick.C:
 			p.samplePosition()
+		case <-progressTick.C:
+			p.refreshProgress()
 		}
 	}
 }
@@ -307,6 +313,7 @@ func (p *Player) load(uid string, ep *jellyfin.BaseItemDto) {
 	if err := p.mpv.Set("pause", false); err != nil {
 		log.Printf("mpv unpause: %v", err)
 	}
+	p.resetProgress()
 
 	p.mu.Lock()
 	p.cur = np
@@ -372,7 +379,12 @@ func (p *Player) SetPaused(paused bool) {
 	}
 	if err := p.mpv.Set("pause", paused); err != nil {
 		log.Printf("mpv pause: %v", err)
+		return
 	}
+	p.mu.Lock()
+	p.progress.paused = paused
+	p.mu.Unlock()
+	p.refreshProgress()
 }
 
 // TogglePause switches between paused and playing.
@@ -394,7 +406,12 @@ func (p *Player) Seek(sec float64) {
 	}
 	if _, err := p.mpv.Call("seek", sec, "relative"); err != nil {
 		log.Printf("mpv seek: %v", err)
+		return
 	}
+	p.mu.Lock()
+	p.progress.seekUntil = time.Now().Add(progressAfterSeek)
+	p.mu.Unlock()
+	p.refreshProgress()
 }
 
 // TagRemoved stops playback once the tag has been gone for removalGrace,
@@ -493,6 +510,7 @@ func (p *Player) showUnknownTag(uid string) {
 	p.ClearOverlay()
 	p.hideLogo()
 	p.hideEpisodeInfo()
+	p.resetProgress()
 	if _, err := p.mpv.Call("stop"); err != nil {
 		log.Printf("mpv stop: %v", err)
 	}
@@ -565,6 +583,7 @@ func (p *Player) handleEvent(ev *mpvipc.Event) {
 		p.mu.Unlock()
 		p.hideLogo()
 		p.hideEpisodeInfo()
+		p.resetProgress()
 
 		switch ev.Reason {
 		case "eof":
@@ -663,6 +682,7 @@ func (p *Player) showIdleLocked() {
 func (p *Player) showScreen(name, fallbackText string) {
 	p.ClearOverlay()
 	p.hideLogo()
+	p.resetProgress()
 	// Unload a video; with --idle and --force-window mpv then shows an empty
 	// black window, which the image (with its transparency) is drawn over.
 	if _, err := p.mpv.Call("stop"); err != nil {
@@ -798,6 +818,7 @@ func (p *Player) Close() error {
 	}
 	_, _ = p.mpv.Call("osd-overlay", overlayID, "none", "")
 	_, _ = p.mpv.Call("osd-overlay", infoOverlayID, "none", "")
+	_, _ = p.mpv.Call("osd-overlay", progressOverlayID, "none", "")
 	return p.mpv.Close()
 }
 

@@ -536,9 +536,11 @@ The firmware registers on the HDMI CEC bus as a playback device named **Toony** 
 | Remote key | Action |
 | :--- | :--- |
 | Play | Resume |
-| Pause, Play/Pause (combined key) | Toggle pause (no on-screen indicator) |
-| Fast forward / Forward | Seek forward by `-cec-seek` |
-| Rewind / Backward | Seek backward by `-cec-seek` |
+| Pause, Play/Pause (combined key) | Toggle pause; the progress bar is shown while paused |
+| Fast forward / Forward | Seek forward by `-cec-seek`; the progress bar is shown for 5 s |
+| Rewind / Backward | Seek backward by `-cec-seek`; the progress bar is shown for 5 s |
+
+**Progress bar:** a rounded bar at the bottom centre (60 % of the screen width, at 87 % of the screen height) with a white outline on a translucent dark track; the part already watched is filled white. Left of the bar is the current position (`12:34`), right of it the remaining and total time (`-32:10 / 44:44`); videos of an hour or more use `h:mm:ss`. Below the bar, centred, is the title: `Series · Season 2 · Episode 7 · Episode title` for an episode, the film title for a movie. It appears while the video is paused, and after fast forward / rewind it stays for 5 seconds after the last key press, moving with the video. It replaces the season/episode caption if both would show. Size, position and timing are constants at the top of `progress.go`; it is drawn as an ASS vector drawing through `osd-overlay`, so it is sharp at any resolution.
 
 At startup the firmware sends *Active Source*, so a TV that is on switches to the Pi's input (a TV in standby stays off). Whenever a video starts, it sends *Image View On* (wakes the TV from standby) and *Active Source* again.
 
