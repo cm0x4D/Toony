@@ -82,6 +82,10 @@ type Player struct {
 	// of it (read dropouts) do not look it up again.
 	unknownUID string
 
+	// onUnknownTag is asked before the "Unknown Tag" screen is shown; it
+	// returns true if it took over the tag (a RomM game).
+	onUnknownTag func(ctx context.Context, uid string) (bool, error)
+
 	screenDir        string // where bitmaps for mpv are written (/run/mpv)
 	screenW, screenH int    // mpv output size in pixels
 }
@@ -195,7 +199,7 @@ func (p *Player) PlayTag(ctx context.Context, uid string) {
 	if err != nil {
 		log.Printf("tag %s: %v", uid, err)
 		if errors.Is(err, ErrNotTagged) {
-			p.showUnknownTag(uid)
+			p.handleUnknownTag(ctx, uid)
 		} else {
 			p.ShowMessage("Jellyfin error", err.Error())
 		}
@@ -340,6 +344,38 @@ func (p *Player) load(uid string, ep *jellyfin.BaseItemDto) {
 	if onPlay != nil {
 		go onPlay() // e.g. wake the TV over CEC; must not delay playback
 	}
+}
+
+// SetUnknownTagHandler registers f, which is asked first when a tag has no
+// Jellyfin item (see Player.onUnknownTag).
+func (p *Player) SetUnknownTagHandler(f func(ctx context.Context, uid string) (bool, error)) {
+	p.mu.Lock()
+	p.onUnknownTag = f
+	p.mu.Unlock()
+}
+
+// handleUnknownTag offers a tag without Jellyfin item to onUnknownTag, and
+// shows the "Unknown Tag" screen if it does not take it. Call with playMu
+// held.
+func (p *Player) handleUnknownTag(ctx context.Context, uid string) {
+	p.mu.Lock()
+	f := p.onUnknownTag
+	p.mu.Unlock()
+	if f != nil {
+		handled, err := f(ctx, uid)
+		if ctx.Err() != nil {
+			return // tag removed during the lookup
+		}
+		if err != nil {
+			log.Printf("tag %s: %v", uid, err)
+			p.ShowMessage("RomM error", err.Error())
+			return
+		}
+		if handled {
+			return
+		}
+	}
+	p.showUnknownTag(uid)
 }
 
 // SetOnPlay registers f to be called whenever a video starts loading.
@@ -659,6 +695,13 @@ func (p *Player) apiCall(what string, fn func(context.Context) error) {
 
 // ShowIdle shows the "Insert card" screen unless an episode is playing or
 // being looked up.
+// ShowRemoveCard shows the "Remove card" screen (after a game was quit).
+func (p *Player) ShowRemoveCard() {
+	p.playMu.Lock()
+	defer p.playMu.Unlock()
+	p.showScreen(screenRemoveCard, "Remove card")
+}
+
 func (p *Player) ShowIdle() {
 	p.playMu.Lock()
 	defer p.playMu.Unlock()

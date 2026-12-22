@@ -60,3 +60,18 @@ tasks:
       - scp ui/SplashScreen.png deploy/install-splash.sh deploy/splash/toony-splash.plymouth deploy/splash/toony-splash.script {{.TARGET}}:{{.STAGE}}/
       # -t so sudo can ask for the password
       - ssh -t {{.TARGET}} 'sudo sh {{.STAGE}}/install-splash.sh'
+
+  install-games:
+    desc: 'Experimental: install RetroArch (NES and SNES cores) for RomM games on a Raspberry Pi: task install-games -- user@host'
+    vars:
+      TARGET: '{{.CLI_ARGS}}'
+      REMOTE_USER: '{{splitList "@" .CLI_ARGS | first}}'
+      STAGE: /tmp/toony-games-install
+    preconditions:
+      - sh: 'case "{{.TARGET}}" in *?@?*) ;; *) exit 1 ;; esac'
+        msg: 'Usage: task install-games -- user@host'
+    cmds:
+      - ssh {{.TARGET}} 'rm -rf {{.STAGE}} && mkdir -p {{.STAGE}}'
+      - scp deploy/install-games.sh deploy/games/toony-games.sudoers {{.TARGET}}:{{.STAGE}}/
+      # -t so sudo can ask for the password
+      - ssh -t {{.TARGET}} 'sudo sh {{.STAGE}}/install-games.sh {{.REMOTE_USER}}'
