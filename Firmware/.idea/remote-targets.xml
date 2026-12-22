@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="RemoteTargetsManager">
+    <targets>
+      <target name="Toony Elisa" type="ssh/sftp" uuid="bc19e6eb-20d9-4e8a-ae6f-6eeec6a8d81b">
+        <config>
+          <option name="projectRootOnTarget" value="/home/toony/Firmware" />
+          <option name="serverName" value="toony@elisa.toony.clsn.ch:22 agent" />
+          <option name="useRsync" value="true" />
+        </config>
+        <ContributedStateBase type="GoLanguageRuntime">
+          <config>
+            <option name="goPath" value="/home/toony/go" />
+            <option name="goRoot" value="/usr/local/go/bin/go" />
+            <option name="goVersion" value="go1.27.4 linux/arm64" />
+          </config>
+        </ContributedStateBase>
+      </target>
+    </targets>
+  </component>
+</project>

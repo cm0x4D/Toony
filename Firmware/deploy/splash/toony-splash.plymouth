@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Toony Splash
+Description=Static PNG boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/toony-splash
+ScriptFile=/usr/share/plymouth/themes/toony-splash/toony-splash.script
