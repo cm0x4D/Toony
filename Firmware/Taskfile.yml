@@ -1,0 +1,62 @@
+version: '3'
+
+vars:
+  BINARY: toony
+  BUILD_DIR: build
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  build:
+    desc: Cross-compile the firmware for the Raspberry Pi 5 (linux/arm64)
+    sources:
+      - '**/*.go'
+      - go.mod
+      - go.sum
+      - ui/*.png
+    generates:
+      - '{{.BUILD_DIR}}/{{.BINARY}}'
+    env:
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: arm64
+    cmds:
+      - go build -trimpath -ldflags "-s -w" -o {{.BUILD_DIR}}/{{.BINARY}} .
+
+  test:
+    desc: Run the tests on this machine
+    cmds:
+      - go test ./...
+
+  install:
+    desc: 'Build and install on a Raspberry Pi as a systemd service: task install -- user@host'
+    vars:
+      TARGET: '{{.CLI_ARGS}}'
+      REMOTE_USER: '{{splitList "@" .CLI_ARGS | first}}'
+      STAGE: /tmp/toony-install
+    preconditions:
+      - sh: 'case "{{.TARGET}}" in *?@?*) ;; *) exit 1 ;; esac'
+        msg: 'Usage: task install -- user@host'
+    cmds:
+      - task: build
+      - ssh {{.TARGET}} 'rm -rf {{.STAGE}} && mkdir -p {{.STAGE}}'
+      - scp {{.BUILD_DIR}}/{{.BINARY}} deploy/install.sh deploy/toony.service deploy/toony.env.example {{.TARGET}}:{{.STAGE}}/
+      # -t so sudo can ask for the password
+      - ssh -t {{.TARGET}} 'sudo sh {{.STAGE}}/install.sh {{.REMOTE_USER}}'
+
+  install-splash:
+    desc: 'Install or update the Plymouth boot splash (ui/SplashScreen.png) on a Raspberry Pi: task install-splash -- user@host'
+    vars:
+      TARGET: '{{.CLI_ARGS}}'
+      STAGE: /tmp/toony-splash-install
+    preconditions:
+      - sh: 'case "{{.TARGET}}" in *?@?*) ;; *) exit 1 ;; esac'
+        msg: 'Usage: task install-splash -- user@host'
+    cmds:
+      - ssh {{.TARGET}} 'rm -rf {{.STAGE}} && mkdir -p {{.STAGE}}'
+      - scp ui/SplashScreen.png deploy/install-splash.sh deploy/splash/toony-splash.plymouth deploy/splash/toony-splash.script {{.TARGET}}:{{.STAGE}}/
+      # -t so sudo can ask for the password
+      - ssh -t {{.TARGET}} 'sudo sh {{.STAGE}}/install-splash.sh'

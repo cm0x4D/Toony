@@ -1,0 +1,18 @@
+[Unit]
+Description=Toony firmware (NFC card -> Jellyfin -> mpv)
+Wants=network-online.target mpv.service
+After=network-online.target mpv.service
+
+[Service]
+Type=simple
+# @USER@ is replaced by the user given to `task install -- user@host`.
+User=@USER@
+# dialout: PN532 serial port, mpv: IPC socket and /run/mpv, video: HDMI CEC
+SupplementaryGroups=dialout mpv video
+EnvironmentFile=/etc/toony/toony.env
+ExecStart=/usr/local/bin/toony $TOONY_ARGS
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
