@@ -31,6 +31,10 @@ func run() error {
 	cecSeek := flag.Duration("cec-seek", 30*time.Second, "seek step for the remote's fast-forward and rewind keys")
 	jfURL := flag.String("jellyfin-url", os.Getenv("JELLYFIN_URL"), "Jellyfin server URL (env JELLYFIN_URL)")
 	jfUser := flag.String("jellyfin-user", os.Getenv("JELLYFIN_USER"), "Jellyfin user name or ID whose watch state is used (env JELLYFIN_USER)")
+	rommURL := flag.String("romm-url", os.Getenv("ROMM_URL"), "experimental: RomM server URL for games (env ROMM_URL; empty disables games)")
+	retroarch := flag.String("retroarch", "/usr/bin/retroarch", "experimental: RetroArch binary for games")
+	coreDir := flag.String("retroarch-cores", defaultCoreDir, "experimental: directory of the RetroArch cores")
+	gameDir := flag.String("game-dir", "/tmp/toony-game", "experimental: where a game's ROM, save and state are kept while it runs")
 	flag.Parse()
 
 	// The token is only read from the environment so it does not show up in `ps`.
@@ -49,11 +53,30 @@ func run() error {
 		return fmt.Errorf("connect jellyfin (%s): %v", *jfURL, err)
 	}
 
-	player, err := NewPlayer(*mpvSock, lib, jfToken, *removalGrace)
-	if err != nil {
-		return fmt.Errorf("connect mpv (%s): %v", *mpvSock, err)
+	// Experimental: games from RomM in RetroArch, only with both the URL and
+	// the token; otherwise the firmware runs without games. The token is only
+	// read from the environment, like the Jellyfin token.
+	var romm *RomM
+	var games *GameRunner
+	rommToken := os.Getenv("ROMM_TOKEN")
+	switch {
+	case *rommURL != "" && rommToken != "":
+		romm = NewRomM(*rommURL, rommToken)
+		games = NewGameRunner(romm, *retroarch, *coreDir, *gameDir)
+		log.Printf("games enabled (RomM %s, RetroArch)", *rommURL)
+	case *rommURL != "":
+		log.Printf("games disabled: ROMM_URL is set but ROMM_TOKEN is not")
+	case rommToken != "":
+		log.Printf("games disabled: ROMM_TOKEN is set but ROMM_URL is not")
+	default:
+		log.Printf("games disabled (no ROMM_URL and ROMM_TOKEN)")
 	}
-	defer func() { _ = player.Close() }()
+
+	app, err := NewApp(ctx, *mpvSock, lib, jfToken, *removalGrace, romm, games)
+	if err != nil {
+		return err
+	}
+	defer app.Shutdown()
 
 	transport, err := uart.New(*serialDev)
 	if err != nil {
@@ -73,20 +96,16 @@ func run() error {
 		log.Printf("PN532 ready: %+v", fw)
 	}
 
-	player.ShowIdle()
+	app.currentPlayer().ShowIdle()
 
 	if *cecDev != "" {
 		// CEC is optional: not every TV supports it.
-		if stopCEC, err := RunCEC(*cecDev, player, *cecSeek); err != nil {
+		if stopCEC, err := RunCEC(*cecDev, app, *cecSeek); err != nil {
 			log.Printf("cec disabled (%s): %v", *cecDev, err)
 		} else {
 			defer stopCEC()
 		}
 	}
-
-	// Player event loop; if mpv goes away, shut down so systemd can restart us.
-	playerDone := make(chan error, 1)
-	go func() { playerDone <- player.Run(ctx) }()
 
 	session := polling.NewSession(device, polling.DefaultConfig())
 	defer func() { _ = session.Close() }()
@@ -94,12 +113,12 @@ func run() error {
 	session.SetOnCardDetected(func(cbCtx context.Context, tag *pn532.DetectedTag) error {
 		uid := strings.ToLower(tag.UID)
 		log.Printf("tag detected: UID=%s type=%s", uid, tag.Type)
-		go player.PlayTag(ctx, uid) // don't block NFC polling on network I/O
+		app.TagDetected(uid) // returns at once; lookups run in the background
 		return nil
 	})
 	session.SetOnCardRemoved(func() {
 		log.Println("tag removed")
-		player.TagRemoved()
+		app.TagRemoved()
 	})
 
 	sessionDone := make(chan error, 1)
@@ -111,11 +130,12 @@ func run() error {
 		if err != nil && ctx.Err() == nil {
 			runErr = fmt.Errorf("polling session exited: %w", err)
 		}
-	case err := <-playerDone:
+	case err := <-app.Fatal(): // mpv went away: exit so systemd restarts us
 		return err
 	case <-ctx.Done():
 	}
 	stop()
-	<-playerDone // lets the player save the resume point before exit
+	// The deferred app.Shutdown stores a running game's state and lets the
+	// player save the resume point before exit.
 	return runErr
 }

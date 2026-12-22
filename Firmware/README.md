@@ -20,6 +20,7 @@ ssh user@toony.local 'sudo nano /etc/toony/toony.env && sudo systemctl restart t
 | Boot splash (section 6) | optional | `task install-splash` |
 | Firmware + `toony.service` (sections 7–8) | — | `task install` |
 | Read-only SD card (section 9) | optional, last | — |
+| Games from RomM (section 10, experimental) | optional | `task install-games` |
 
 ---
 
@@ -563,6 +564,7 @@ task build                      # cross-compile for linux/arm64 -> build/toony
 task test                       # run the tests locally
 task install -- user@toony.local
 task install-splash -- user@toony.local   # optional boot splash (section 6)
+task install-games -- user@toony.local    # experimental: RetroArch for RomM games (section 10)
 ```
 
 `task install` builds the binary, copies it to the Pi and runs `deploy/install.sh` there (asks for the `sudo` password):
@@ -629,3 +631,57 @@ sudo reboot
 ```
 
 If the non-interactive commands do not take effect on your Raspberry Pi OS version, use the menu; it is the documented way.
+
+---
+
+## 10. Experimental: Games from RomM (RetroArch)
+
+A card can also stand for a NES or SNES game in a [RomM](https://github.com/rommapp/romm) library. When the card is put on the reader, Toony downloads the game to `/tmp/toony-game`, stops `mpv` and starts [RetroArch](https://www.retroarch.com) full screen (directly on the display, no desktop). When the card is removed (after the same grace period as videos), RetroArch saves the game state and quits, the state and the in-game save are uploaded to RomM, the downloaded files are deleted and `mpv` comes back with the "Insert card" screen. Putting the card back continues where it was left.
+
+> **Experimental:** the RetroArch part was tested on the Pi (display, sound, quitting); the complete flow with a real RomM server and a gamepad still has to be tried.
+
+### 10.1 How It Works
+
+* **Card → game:** if no Jellyfin series or movie is tagged for a card, Toony looks for a RomM **collection** named `rfid:<uid>` (same UID format as for Jellyfin, e.g. `rfid:04a1b2c3d4e5f6`). The collection must contain exactly **one** game. If neither exists, the "Unknown Tag" QR code is shown as before.
+* **Platforms and cores:** NES → **Nestopia**, SNES → **Snes9x** (Debian packages `libretro-nestopia`, `libretro-snes9x`). Other platforms show "Game error … not supported"; the table is `retroarchCores` in `romm.go`.
+* **Start:** the ROM, the newest in-game save (`<rom>.srm`, any emulator) and Toony's last save state (`<rom>.state.auto`) are downloaded to `/tmp/toony-game`; RetroArch loads both automatically. The screen shows "Starting game…" meanwhile.
+* **Card removed:** Toony sends `QUIT` to RetroArch's network command port (UDP `127.0.0.1:55355`). RetroArch writes the save state and the in-game save as it exits; Toony uploads the state to RomM as `toony-resume.state` (emulator `retroarch-<core>`, updated in place) and the save if it changed (it updates the save that was loaded, or adds `<rom>.srm`). If RetroArch does not quit within 10 s, it gets `SIGTERM`, then `SIGKILL`.
+* **Quit in RetroArch itself** (its menu, or a crash) while the card is on the reader: the state is uploaded as above, video comes back and the "Remove card" screen is shown until the card is removed.
+* **RetroArch settings:** a complete config is written per game (`/tmp/toony-game/retroarch.cfg`): KMS full screen at **1920×1080, 60 Hz** (a 4K TV's preferred mode is often 2160p at 30 Hz, where the emulation stalls on the Pi 5: no picture updates and no sound), ALSA sound (HDMI, like mpv), udev gamepads, no on-screen notifications, no "press again to quit". The user's own `~/.config/retroarch` is not used.
+* **Display switch:** the firmware runs `sudo systemctl stop mpv.service` / `start mpv.service`, allowed by `/etc/sudoers.d/toony-games`. While a game runs, the TV remote does nothing.
+* **Controls:** USB or Bluetooth gamepads (udev).
+
+### 10.2 Install
+
+1. In RomM, create an **API token** for the user whose games and saves Toony should use (user profile → API tokens). It needs read access to ROMs and collections and read/write access to saves and states.
+2. Install the firmware and RetroArch (turn off the read-only file system first, section 9):
+   ```bash
+   task install       -- user@toony.local
+   task install-games -- user@toony.local   # RetroArch, Nestopia, Snes9x, sudo rule
+   ```
+3. On the Pi, fill in the RomM settings in `/etc/toony/toony.env` (the install adds empty lines) and restart:
+   ```ini
+   ROMM_URL=https://romm.example.org
+   ROMM_TOKEN=rmm_...
+   ```
+   ```bash
+   sudo nano /etc/toony/toony.env && sudo systemctl restart toony
+   journalctl -u toony -f        # shows "games enabled (RomM …, RetroArch)"
+   ```
+4. In RomM, create a collection named `rfid:<uid>` with the game in it. The UID is in the log when the card is scanned (or in the "Unknown Tag" QR code).
+
+| Setting | Flag | Environment |
+| :--- | :--- | :--- |
+| RomM server URL (games only with URL **and** token; either empty disables them) | `-romm-url` | `ROMM_URL` |
+| RomM API token (see URL) | — | `ROMM_TOKEN` |
+| RetroArch binary | `-retroarch` | — (default `/usr/bin/retroarch`) |
+| RetroArch cores directory | `-retroarch-cores` | — (default `/usr/lib/aarch64-linux-gnu/libretro`) |
+| Game files while a game runs | `-game-dir` | — (default `/tmp/toony-game`, deleted after each game) |
+
+### 10.3 Limitations and Known Issues
+
+* **Gamepad mapping:** Debian's RetroArch has no gamepad profiles, so `task install-games` downloads RetroArch's [official collection](https://github.com/libretro/retroarch-joypad-autoconfig) (udev profiles) to `/usr/share/libretro/autoconfig/udev`. Without a profile a pad is detected but no button does anything. A pad that is not in the collection needs its own `.cfg` file there (same format; button numbers e.g. from `evtest`). Run `task install-games` again to update the collection.
+* **Save states fit one core:** states from RomM's web player (EmulatorJS) are not loaded, only Toony's own `toony-resume.state`. In-game saves (`.srm`) are shared.
+* **No state on power loss:** the state is only stored when the card is removed or RetroArch quits.
+* **Switching** takes a few seconds in each direction (download, mpv stops, RetroArch starts; on return the screen images are prepared again).
+* RomM's save API in setups with save sync across devices may refuse an update (`409`); the error is logged.

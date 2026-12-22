@@ -8,7 +8,8 @@ Type=simple
 # @USER@ is replaced by the user given to `task install -- user@host`.
 User=@USER@
 # dialout: PN532 serial port, mpv: IPC socket and /run/mpv, video: HDMI CEC
-SupplementaryGroups=dialout mpv video
+# and the display; render, input, audio: RetroArch games (GPU, gamepads, sound)
+SupplementaryGroups=dialout mpv video render input audio
 EnvironmentFile=/etc/toony/toony.env
 ExecStart=/usr/local/bin/toony $TOONY_ARGS
 Restart=on-failure
