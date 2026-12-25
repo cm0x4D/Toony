@@ -21,6 +21,10 @@ const ticksPerSecond = 10_000_000
 
 var ErrNotTagged = errors.New("no series or movie tagged for this token")
 
+// ErrNoEpisodes means a tagged series has no playable episode (no video
+// files, or Jellyfin has not scanned them yet).
+var ErrNoEpisodes = errors.New("series has no episodes")
+
 // Library wraps the Jellyfin API with the few calls the firmware needs.
 type Library struct {
 	api     *jellyfin.APIClient
@@ -153,7 +157,7 @@ func (l *Library) episodes(ctx context.Context, seriesID string) ([]jellyfin.Bas
 		return nil, fmt.Errorf("list episodes: %w", err)
 	}
 	if len(res.Items) == 0 {
-		return nil, errors.New("series has no episodes")
+		return nil, ErrNoEpisodes
 	}
 	return res.Items, nil
 }

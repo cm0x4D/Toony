@@ -92,6 +92,10 @@ func (f *fakeMPV) serve() {
 			f.loadsCh <- "overlay " + path
 		case "overlay-remove":
 			f.loadsCh <- "overlay-remove"
+		case "osd-overlay":
+			if len(req.Command) > 3 {
+				f.loadsCh <- fmt.Sprint("osd ", req.Command[3])
+			}
 		case "stop":
 			f.mu.Lock()
 			prev := f.curID
@@ -153,20 +157,16 @@ func (f *fakeMPV) waitLoad(t *testing.T, contains string) {
 }
 
 func newTestPlayer(t *testing.T) (*Player, *fakeMPV, context.Context) {
+	return newTestPlayerWith(t, nil)
+}
 
-	js := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.URL.Path == "/Items" && strings.Contains(r.URL.RawQuery, "Movie"):
-			fmt.Fprint(w, `{"Items":[{"Id":"m1","Name":"Movie","Type":"Movie"}],"TotalRecordCount":1}`)
-		case r.URL.Path == "/Items":
-			fmt.Fprint(w, `{"Items":[],"TotalRecordCount":0}`)
-		case strings.HasPrefix(r.URL.Path, "/UserPlayedItems/"):
-			fmt.Fprint(w, `{"Key":"k","ItemId":"m1","Played":true}`)
-		default:
-			fmt.Fprint(w, `{}`)
-		}
-	}))
+// newTestPlayerWith uses jellyfin, if not nil, for the fake Jellyfin server.
+func newTestPlayerWith(t *testing.T, jellyfinHandler http.HandlerFunc) (*Player, *fakeMPV, context.Context) {
+	handler := jellyfinHandler
+	if handler == nil {
+		handler = defaultJellyfin
+	}
+	js := httptest.NewServer(handler)
 	t.Cleanup(js.Close)
 
 	lib := &Library{
@@ -189,6 +189,23 @@ func newTestPlayer(t *testing.T) (*Player, *fakeMPV, context.Context) {
 	p.ShowIdle()
 	mpv.waitLoad(t, "InsertCard")
 	return p, mpv, ctx
+}
+
+// defaultJellyfin knows one tagged movie, m1.
+func defaultJellyfin(w http.ResponseWriter, r *http.Request) {
+	{
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/Items" && strings.Contains(r.URL.RawQuery, "Movie"):
+			fmt.Fprint(w, `{"Items":[{"Id":"m1","Name":"Movie","Type":"Movie"}],"TotalRecordCount":1}`)
+		case r.URL.Path == "/Items":
+			fmt.Fprint(w, `{"Items":[],"TotalRecordCount":0}`)
+		case strings.HasPrefix(r.URL.Path, "/UserPlayedItems/"):
+			fmt.Fprint(w, `{"Key":"k","ItemId":"m1","Played":true}`)
+		default:
+			fmt.Fprint(w, `{}`)
+		}
+	}
 }
 
 func playMovieToEnd(t *testing.T, p *Player, mpv *fakeMPV, ctx context.Context) {
@@ -310,6 +327,49 @@ func TestEpisodesWithoutSeason(t *testing.T) {
 		}
 		if got := ItemLabel(&ep); got != c.label {
 			t.Errorf("%s: ItemLabel = %q, want %q", c.json, got, c.label)
+		}
+	}
+}
+
+// A tagged series without any episode shows "No episodes available" with the
+// series name. The "Insert card" image must go first: mpv draws images above
+// OSD text, so the message would be invisible behind it.
+func TestSeriesWithoutEpisodes(t *testing.T) {
+	p, mpv, ctx := newTestPlayerWith(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/Items" && strings.Contains(r.URL.RawQuery, "Series"):
+			fmt.Fprint(w, `{"Items":[{"Id":"s1","Name":"Empty Show","Type":"Series"}],"TotalRecordCount":1}`)
+		case r.URL.Path == "/Shows/s1/Episodes":
+			fmt.Fprint(w, `{"Items":[],"TotalRecordCount":0}`)
+		default:
+			fmt.Fprint(w, `{"Items":[],"TotalRecordCount":0}`)
+		}
+	})
+	go p.PlayTag(ctx, "bb")
+
+	removed := false
+	timeout := time.After(3 * time.Second)
+	for {
+		select {
+		case ev := <-mpv.loadsCh:
+			t.Logf("mpv %s", ev)
+			switch {
+			case ev == "overlay-remove":
+				removed = true
+			case strings.HasPrefix(ev, "osd ") && strings.Contains(ev, "No episodes available"):
+				if !strings.Contains(ev, "Empty Show") {
+					t.Errorf("message lacks the series name: %s", ev)
+				}
+				if !removed {
+					t.Error("message shown while the Insert card image still covers it")
+				}
+				return
+			case strings.HasPrefix(ev, "/Videos/"):
+				t.Fatalf("played something: %s", ev)
+			}
+		case <-timeout:
+			t.Fatal("no \"No episodes available\" message")
 		}
 	}
 }

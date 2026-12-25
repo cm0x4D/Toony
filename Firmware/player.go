@@ -217,10 +217,20 @@ func (p *Player) PlayTag(ctx context.Context, uid string) {
 	}
 	if err != nil {
 		log.Printf("tag %s (%s): %v", uid, series.GetName(), err)
-		p.ShowMessage(series.GetName(), err.Error())
+		p.showEpisodeError(series.GetName(), err)
 		return
 	}
 	p.load(uid, ep)
+}
+
+// showEpisodeError shows why no episode of a series can be played: a plain
+// "No episodes available" when the series has none, else the error.
+func (p *Player) showEpisodeError(seriesName string, err error) {
+	if errors.Is(err, ErrNoEpisodes) {
+		p.ShowMessage("No episodes available", seriesName)
+		return
+	}
+	p.ShowMessage(seriesName, err.Error())
 }
 
 // autoAdvance runs when an episode or movie played to its end: it marks it
@@ -277,7 +287,7 @@ func (p *Player) autoAdvance(finished *nowPlaying) {
 	}
 	if err != nil {
 		log.Printf("tag %s: next episode: %v", uid, err)
-		p.ShowMessage(finished.item.GetSeriesName(), err.Error())
+		p.showEpisodeError(finished.item.GetSeriesName(), err)
 		return
 	}
 	p.load(uid, ep)
@@ -848,7 +858,11 @@ func (p *Player) screenSize() (w, h int) {
 	return w, h
 }
 
+// ShowMessage shows a title and a detail line centred on a black screen. It
+// removes a full-screen image (e.g. "Insert card") first: mpv draws image
+// overlays above OSD text, so the message would be hidden behind it.
 func (p *Player) ShowMessage(title, detail string) {
+	p.hideScreen()
 	p.setOverlay(fmt.Sprintf(`{\an5\fs48\c&HFFFFFF&}%s\N{\fs30\c&HAAAAAA&}%s`, assEscape(title), assEscape(detail)))
 }
 
