@@ -85,8 +85,10 @@ tasks:
     status:
       - test -f {{.DIR}}/.commit && test "$(cat {{.DIR}}/.commit)" = {{.COMMIT}}
     cmds:
+      # Exact member names, no wildcards: GNU tar (Linux, CI) needs
+      # --wildcards for them, which bsdtar (macOS) does not know.
       - rm -rf {{.DIR}} && mkdir -p {{.DIR}}
-      - curl -fsSL https://github.com/libretro/retroarch-joypad-autoconfig/archive/{{.COMMIT}}.tar.gz | tar -xz -C {{.DIR}} --strip-components=1 '*/udev/*' '*/COPYING'
+      - curl -fsSL https://github.com/libretro/retroarch-joypad-autoconfig/archive/{{.COMMIT}}.tar.gz | tar -xz -C {{.DIR}} --strip-components=1 retroarch-joypad-autoconfig-{{.COMMIT}}/udev retroarch-joypad-autoconfig-{{.COMMIT}}/COPYING
       - echo {{.COMMIT}} > {{.DIR}}/.commit
 
   deb:
