@@ -54,7 +54,16 @@ func physAddrBytes(a cec.PhysicalAddress) []byte { return []byte{byte(a >> 8), b
 // RunCEC registers as a Playback device on a CEC adapter (e.g. /dev/cec0)
 // and applies the TV remote's play, pause, fast-forward and rewind keys to
 // the player in the background. Call the returned func to stop.
-func RunCEC(devPath string, player *Player, seekStep time.Duration) (closeFn func(), err error) {
+// mediaControl is what the remote controls: the App, which forwards to the
+// video player (and ignores keys while a game runs).
+type mediaControl interface {
+	SetPaused(paused bool)
+	TogglePause()
+	Seek(sec float64)
+	SetOnPlay(f func())
+}
+
+func RunCEC(devPath string, player mediaControl, seekStep time.Duration) (closeFn func(), err error) {
 	dev, err := openCEC(devPath, "Toony")
 	if err != nil {
 		return nil, err
