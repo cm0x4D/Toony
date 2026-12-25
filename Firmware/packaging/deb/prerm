@@ -1,0 +1,14 @@
+#!/bin/sh
+# toony package: stops and disables the services before removal (not on
+# upgrades: postinst restarts them).
+set -e
+
+case "$1" in
+remove | deconfigure)
+  if [ -d /run/systemd/system ]; then
+    systemctl stop toony.service toony-mpv.service || true
+  fi
+  systemctl disable toony.service toony-mpv.service >/dev/null 2>&1 || true
+  ;;
+esac
+exit 0

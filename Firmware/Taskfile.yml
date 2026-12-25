@@ -75,3 +75,29 @@ tasks:
       - scp deploy/install-games.sh deploy/games/toony-games.sudoers {{.TARGET}}:{{.STAGE}}/
       # -t so sudo can ask for the password
       - ssh -t {{.TARGET}} 'sudo sh {{.STAGE}}/install-games.sh {{.REMOTE_USER}}'
+
+  joypad-profiles:
+    desc: Fetch RetroArch's gamepad profiles (udev) for the Debian package
+    vars:
+      # retroarch-joypad-autoconfig commit (MIT); bump to update the profiles
+      COMMIT: 054056810fc306ab307498511d0c2971cadd7420
+      DIR: '{{.BUILD_DIR}}/joypad-autoconfig'
+    status:
+      - test -f {{.DIR}}/.commit && test "$(cat {{.DIR}}/.commit)" = {{.COMMIT}}
+    cmds:
+      - rm -rf {{.DIR}} && mkdir -p {{.DIR}}
+      - curl -fsSL https://github.com/libretro/retroarch-joypad-autoconfig/archive/{{.COMMIT}}.tar.gz | tar -xz -C {{.DIR}} --strip-components=1 '*/udev/*' '*/COPYING'
+      - echo {{.COMMIT}} > {{.DIR}}/.commit
+
+  deb:
+    desc: 'Build the Debian package for Raspberry Pi OS Lite 64-bit (build/toony_<version>_arm64.deb): task deb VERSION=0.1.0'
+    deps: [build, joypad-profiles]
+    vars:
+      VERSION: '{{.VERSION | default "0.1.0"}}'
+      MAINTAINER: '{{.MAINTAINER | default "Toony <toony@example.invalid>"}}'
+      NFPM: github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+    env:
+      VERSION: '{{.VERSION}}'
+      MAINTAINER: '{{.MAINTAINER}}'
+    cmds:
+      - go run {{.NFPM}} package -f packaging/deb/nfpm.yaml -p deb -t {{.BUILD_DIR}}/

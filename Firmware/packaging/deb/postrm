@@ -1,0 +1,38 @@
+#!/bin/sh
+# toony package: on removal resets the boot splash; on purge also undoes
+# the boot configuration changes postinst recorded and deletes Toony's data.
+# The system users stay (Debian policy: files may still belong to them).
+set -e
+
+boot=/boot/firmware
+state=/var/lib/toony-setup
+
+case "$1" in
+remove)
+  [ -d /run/systemd/system ] && systemctl daemon-reload || true
+  if command -v plymouth-set-default-theme >/dev/null &&
+    [ "$(plymouth-set-default-theme 2>/dev/null)" = toony-splash ]; then
+    plymouth-set-default-theme --reset -R ||
+      echo "toony: WARNING: could not reset the boot splash." >&2
+  fi
+  ;;
+purge)
+  if [ -f "$state/config.txt" ] && [ -f "$boot/config.txt" ]; then
+    sed -i '/^# toony: PN532 NFC reader on UART0/,/^dtparam=uart0=on$/d' "$boot/config.txt"
+  fi
+  if [ -f "$state/cmdline" ] && [ -f "$boot/cmdline.txt" ] &&
+    [ "$(wc -l <"$boot/cmdline.txt")" -le 1 ]; then
+    line=" $(cat "$boot/cmdline.txt") "
+    while read -r opt; do
+      if [ "$opt" = console=tty1 ]; then
+        line=$(printf '%s' "$line" | sed 's/ console=tty3 / console=tty1 /')
+      else
+        line=$(printf '%s' "$line" | sed "s| $opt | |")
+      fi
+    done <"$state/cmdline"
+    printf '%s\n' "$line" | sed 's/^ *//; s/ *$//' >"$boot/cmdline.txt"
+  fi
+  rm -rf "$state" /var/lib/toony /var/cache/toony /var/cache/toony-mpv
+  ;;
+esac
+exit 0

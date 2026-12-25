@@ -1,0 +1,97 @@
+#!/bin/sh
+# toony package: sets up users, boot configuration (UART0 for the PN532
+# reader, boot splash) and the services. Safe to run again (upgrades).
+set -e
+
+[ "$1" = configure ] || exit 0
+
+boot=/boot/firmware
+# What this package changed in the boot files, undone on purge (postrm).
+state=/var/lib/toony-setup
+reboot=
+
+# --- System users -----------------------------------------------------------
+# toony-mpv runs the video player, toony the firmware (home: its state dir).
+getent passwd toony-mpv >/dev/null ||
+  adduser --system --group --quiet --home /nonexistent --no-create-home toony-mpv
+getent passwd toony >/dev/null ||
+  adduser --system --group --quiet --home /var/lib/toony --no-create-home toony
+
+# A broken file in /etc/sudoers.d can lock out sudo: refuse to keep one.
+if ! visudo -cf /etc/sudoers.d/toony >/dev/null; then
+  echo "toony: /etc/sudoers.d/toony is invalid - fix it (sudo visudo -f /etc/sudoers.d/toony)." >&2
+  exit 1
+fi
+
+mkdir -p "$state"
+
+# --- UART0 for the PN532 NFC reader (pins 8 and 10, /dev/ttyAMA0) -------------
+cfg=$boot/config.txt
+if [ -f "$cfg" ] && ! grep -qE '^[[:space:]]*dtparam=uart0=on' "$cfg"; then
+  # Exactly these lines, so that purge can take them out again.
+  [ -z "$(tail -c1 "$cfg")" ] || echo >>"$cfg"
+  printf '# toony: PN532 NFC reader on UART0 (pins 8 and 10)\n[all]\ndtparam=uart0=on\n' >>"$cfg"
+  touch "$state/config.txt"
+  reboot=1
+fi
+
+# --- Boot splash -------------------------------------------------------------
+# Kernel command line (a single line): boot messages to tty3, quiet, splash.
+cmdline=$boot/cmdline.txt
+if [ -f "$cmdline" ]; then
+  if [ "$(wc -l <"$cmdline")" -gt 1 ]; then
+    echo "toony: WARNING: $cmdline has more than one line - not changed (no boot splash)." >&2
+  else
+    line=$(cat "$cmdline")
+    new=$(printf ' %s ' "$line" | sed 's/ console=tty1 / console=tty3 /; s/^ //; s/ $//')
+    [ "$new" = "$line" ] || echo "console=tty1" >>"$state/cmdline"
+    for opt in quiet splash plymouth.ignore-serial-consoles logo.nologo \
+      loglevel=3 vt.global_cursor_default=0; do
+      case " $new " in
+      *" $opt "*) ;;
+      *) new="$new $opt" && echo "$opt" >>"$state/cmdline" ;;
+      esac
+    done
+    if [ "$new" != "$line" ]; then
+      printf '%s\n' "$new" >"$cmdline"
+      reboot=1
+    fi
+  fi
+fi
+
+# Select the theme and rebuild the initramfs, where Plymouth loads it from
+# (also on upgrades: the image may have changed).
+if ! plymouth-set-default-theme -R toony-splash; then
+  echo "toony: WARNING: could not set the boot splash (plymouth-set-default-theme -R toony-splash)." >&2
+fi
+
+# --- Services ----------------------------------------------------------------
+# A manual setup from the firmware README would get in the way.
+if [ -f /etc/systemd/system/toony.service ]; then
+  echo "toony: WARNING: /etc/systemd/system/toony.service (manual install) overrides the package's service." >&2
+  echo "       Remove it: sudo rm /etc/systemd/system/toony.service /usr/local/bin/toony" >&2
+fi
+if systemctl is-enabled --quiet mpv.service 2>/dev/null; then
+  echo "toony: WARNING: mpv.service (manual install) also wants the display." >&2
+  echo "       Turn it off: sudo systemctl disable --now mpv.service" >&2
+fi
+
+systemctl enable toony-mpv.service toony.service >/dev/null 2>&1 ||
+  echo "toony: WARNING: could not enable the services." >&2
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+  systemctl restart toony-mpv.service || true
+  # Skipped (ExecCondition) until JELLYFIN_USER and JELLYFIN_TOKEN are set.
+  systemctl restart toony.service || true
+fi
+
+if ! grep -q '^JELLYFIN_USER=..*' /etc/toony/toony.env ||
+  ! grep -q '^JELLYFIN_TOKEN=..*' /etc/toony/toony.env; then
+  echo "toony: fill in the Jellyfin settings: sudo nano /etc/toony/toony.env"
+  echo "       then: sudo systemctl restart toony   (logs: journalctl -u toony -f)"
+fi
+if [ -n "$reboot" ]; then
+  touch /run/reboot-required 2>/dev/null || true
+  echo "toony: boot configuration changed (NFC reader, splash) - reboot to apply: sudo reboot"
+fi
+exit 0

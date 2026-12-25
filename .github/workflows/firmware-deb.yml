@@ -1,0 +1,118 @@
+# Builds the toony Debian package for Raspberry Pi OS Lite (64-bit) and tests
+# it on arm64 in a Raspberry Pi OS-like Debian trixie. Tags v* (e.g. v0.2.0)
+# also publish the package as a GitHub release.
+name: Firmware Debian package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'Firmware/**'
+      - '.github/workflows/firmware-deb.yml'
+  pull_request:
+    paths:
+      - 'Firmware/**'
+      - '.github/workflows/firmware-deb.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-deb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Firmware
+    outputs:
+      deb: ${{ steps.deb.outputs.file }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history for the version
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: Firmware/go.mod
+          cache-dependency-path: Firmware/go.sum
+
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+
+      - name: Test
+        run: go test -race ./...
+
+      # v1.2.3 for tag v1.2.3; otherwise <last tag or 0.0.0>+git<commits since>.<sha>,
+      # which sorts after that tag and before the next one.
+      - name: Version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            base=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo v0.0.0)
+            count=$(git rev-list --count "${base}..HEAD" 2>/dev/null || git rev-list --count HEAD)
+            version="${base#v}+git${count}.$(git rev-parse --short=7 HEAD)"
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "Package version: $version"
+
+      - name: Build package
+        id: deb
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          # Set the repository variable DEB_MAINTAINER to "Name <mail>".
+          MAINTAINER: ${{ vars.DEB_MAINTAINER || 'Toony <toony@example.invalid>' }}
+        run: |
+          task deb VERSION="$VERSION" MAINTAINER="$MAINTAINER"
+          file=$(ls build/toony_*_arm64.deb)
+          echo "file=$(basename "$file")" >>"$GITHUB_OUTPUT"
+          dpkg-deb --info "$file"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: toony-deb
+          path: Firmware/build/toony_*_arm64.deb
+          if-no-files-found: error
+
+  test:
+    name: Install test (arm64, Raspberry Pi OS-like)
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: Firmware/packaging/deb/test-install.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: toony-deb
+
+      - name: Install, upgrade, remove, purge
+        run: sh Firmware/packaging/deb/test-install.sh "${{ needs.build.outputs.deb }}"
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: toony-deb
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ needs.build.outputs.deb }}
+          generate_release_notes: true

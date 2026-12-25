@@ -1,0 +1,3 @@
+# Lets the Toony firmware hand the display from mpv to RetroArch (games)
+# and back. Nothing else is allowed. Installed by the toony package.
+toony ALL=(root) NOPASSWD: /usr/bin/systemctl stop toony-mpv.service, /usr/bin/systemctl start toony-mpv.service

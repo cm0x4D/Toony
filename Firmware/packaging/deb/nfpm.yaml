@@ -1,0 +1,75 @@
+# Debian package for Raspberry Pi OS Lite (64-bit, trixie): the firmware,
+# its mpv service, boot splash, gamepad profiles and the system setup.
+# Built by `task deb` (paths are relative to the Firmware directory).
+name: toony
+arch: arm64
+platform: linux
+version: ${VERSION}
+version_schema: none
+section: video
+priority: optional
+maintainer: ${MAINTAINER}
+description: |-
+  Toony: NFC cards play Jellyfin videos on the TV
+  Firmware for a Raspberry Pi 5 with a PN532 NFC reader: a card picks a
+  Jellyfin series or movie, which plays in mpv directly on the display; the
+  TV remote controls it over HDMI CEC. Experimental: cards can also start
+  NES and SNES games from a RomM library in RetroArch.
+  .
+  Settings: /etc/toony/toony.env.
+
+depends:
+  - adduser
+  - libretro-nestopia
+  - libretro-snes9x
+  - mpv
+  - plymouth
+  - retroarch
+  - sudo
+  - systemd
+
+contents:
+  - src: build/toony
+    dst: /usr/bin/toony
+    file_info:
+      mode: 0755
+
+  - src: packaging/deb/toony.service
+    dst: /usr/lib/systemd/system/toony.service
+  - src: packaging/deb/toony-mpv.service
+    dst: /usr/lib/systemd/system/toony-mpv.service
+
+  - dst: /etc/toony
+    type: dir
+    file_info:
+      mode: 0755
+  # Holds the tokens: root only (systemd reads it before dropping privileges).
+  - src: packaging/deb/toony.env
+    dst: /etc/toony/toony.env
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: packaging/deb/toony.sudoers
+    dst: /etc/sudoers.d/toony
+    type: config|noreplace
+    file_info:
+      mode: 0440
+
+  # Boot splash (Plymouth theme)
+  - src: ui/SplashScreen.png
+    dst: /usr/share/plymouth/themes/toony-splash/SplashScreen.png
+  - src: deploy/splash/toony-splash.plymouth
+    dst: /usr/share/plymouth/themes/toony-splash/toony-splash.plymouth
+  - src: deploy/splash/toony-splash.script
+    dst: /usr/share/plymouth/themes/toony-splash/toony-splash.script
+
+  # RetroArch gamepad profiles (MIT, see COPYING there), fetched by
+  # `task joypad-profiles`
+  - src: build/joypad-autoconfig/
+    dst: /usr/share/toony/joypad-autoconfig
+    type: tree
+
+scripts:
+  postinstall: packaging/deb/postinst
+  preremove: packaging/deb/prerm
+  postremove: packaging/deb/postrm

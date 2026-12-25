@@ -1,2 +1,17 @@
-/Firmware/.task
-/Firmware/build
+# macOS Finder metadata
+.DS_Store
+
+# Office lock files (e.g. ~$BOM.xlsx while the sheet is open)
+~$*
+
+# JetBrains IDEs (GoLand): building, testing and deploying go through the Taskfile
+.idea/
+
+# Firmware build output (task build, task deb, task joypad-profiles),
+# the Taskfile cache and GoLand's default build output
+/Firmware/build/
+/Firmware/.task/
+/Firmware/Toony_Firmware
+
+# Agent tool instructions, not part of the project
+/Firmware/skills/

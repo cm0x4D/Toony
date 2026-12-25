@@ -29,13 +29,19 @@ import (
 )
 
 const (
-	mpvService      = "mpv.service"
 	stateFileName   = "toony-resume.state" // Toony's save state in RomM, updated in place
 	retroarchPort   = 55355                // RetroArch network commands (localhost)
 	quitWaitDefault = 10 * time.Second     // time RetroArch gets to save and exit after QUIT
 	defaultCoreDir  = "/usr/lib/aarch64-linux-gnu/libretro"
+)
+
+// Set by flags (-mpv-service, -joypad-profiles); the defaults fit the
+// manual setup and install-games.sh, the Debian package passes its own.
+var (
+	// mpvService is the systemd unit of mpv, stopped while a game runs.
+	mpvService = "mpv.service"
 	// joypadAutoconfigDir holds RetroArch's gamepad profiles (per input
-	// driver, e.g. udev/), installed by deploy/install-games.sh.
+	// driver, e.g. udev/).
 	joypadAutoconfigDir = "/usr/share/libretro/autoconfig"
 )
 

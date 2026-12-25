@@ -35,6 +35,8 @@ func run() error {
 	retroarch := flag.String("retroarch", "/usr/bin/retroarch", "experimental: RetroArch binary for games")
 	coreDir := flag.String("retroarch-cores", defaultCoreDir, "experimental: directory of the RetroArch cores")
 	gameDir := flag.String("game-dir", "/tmp/toony-game", "experimental: where a game's ROM, save and state are kept while it runs")
+	flag.StringVar(&mpvService, "mpv-service", mpvService, "experimental: systemd unit of mpv, stopped (with sudo) while a game runs")
+	flag.StringVar(&joypadAutoconfigDir, "joypad-profiles", joypadAutoconfigDir, "experimental: directory of RetroArch's gamepad profiles")
 	flag.Parse()
 
 	// The token is only read from the environment so it does not show up in `ps`.

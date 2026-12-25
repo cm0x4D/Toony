@@ -1,0 +1,56 @@
+# mpv for Toony, started at boot: runs directly on the display (DRM/KMS),
+# holds a black standby screen and takes commands from the firmware over
+# its JSON IPC socket /run/toony-mpv/mpv.sock (group toony-mpv).
+# Installed by the toony package.
+[Unit]
+Description=Toony video player (mpv on DRM/KMS with IPC socket)
+After=systemd-user-sessions.service sound.target plymouth-quit.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=toony-mpv
+Group=toony-mpv
+SupplementaryGroups=video render audio input
+
+# Claim tty1 cleanly so the console login prompt does not fight DRM/KMS
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+
+# Logs to journald instead of text over the picture
+StandardOutput=journal
+StandardError=journal
+
+# /run/toony-mpv, traversable by the group (the firmware is a member)
+RuntimeDirectory=toony-mpv
+RuntimeDirectoryMode=0770
+
+# No home directory: the GPU driver and mpv keep shader caches here
+CacheDirectory=toony-mpv
+Environment=XDG_CACHE_HOME=/var/cache/toony-mpv
+
+ExecStartPre=/usr/bin/rm -f /run/toony-mpv/mpv.sock
+ExecStart=/usr/bin/mpv \
+    --idle=yes \
+    --no-terminal \
+    --force-window=immediate \
+    --vo=gpu \
+    --gpu-context=drm \
+    --hwdec=drm \
+    --ao=alsa \
+    --no-osc \
+    --osd-level=0 \
+    --input-ipc-server=/run/toony-mpv/mpv.sock
+
+# mpv creates the socket with mode 0600; open it to the group
+ExecStartPost=/bin/sh -c 'until [ -S /run/toony-mpv/mpv.sock ]; do sleep 0.1; done; chmod 0660 /run/toony-mpv/mpv.sock'
+TimeoutStartSec=15
+
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+# Toony firmware: NFC card -> Jellyfin video in mpv, or (experimental) a
+# RomM game in RetroArch. Settings: /etc/toony/toony.env.
+# Installed by the toony package.
+[Unit]
+Description=Toony firmware (NFC card -> Jellyfin -> mpv)
+Wants=network-online.target toony-mpv.service
+After=network-online.target toony-mpv.service
+
+[Service]
+Type=simple
+User=toony
+Group=toony
+# dialout: PN532 serial port; toony-mpv: mpv's IPC socket; video: HDMI CEC
+# and the display; render, input, audio: RetroArch games (GPU, gamepads, sound)
+SupplementaryGroups=dialout toony-mpv video render input audio
+EnvironmentFile=/etc/toony/toony.env
+
+# Start only once the Jellyfin user and token are set (instead of failing
+# over and over on a fresh install). Runs as root ("+"): the file is root-only.
+ExecCondition=+/bin/sh -c 'grep -q "^JELLYFIN_USER=..*" /etc/toony/toony.env && grep -q "^JELLYFIN_TOKEN=..*" /etc/toony/toony.env'
+
+# Home (/var/lib/toony; RetroArch keeps core options there) and GPU caches
+StateDirectory=toony
+CacheDirectory=toony
+Environment=XDG_CACHE_HOME=/var/cache/toony
+
+# The package's names; TOONY_ARGS comes last, so it can override them.
+ExecStart=/usr/bin/toony \
+    -mpv=/run/toony-mpv/mpv.sock \
+    -mpv-service=toony-mpv.service \
+    -joypad-profiles=/usr/share/toony/joypad-autoconfig \
+    $TOONY_ARGS
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
