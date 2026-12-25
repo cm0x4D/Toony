@@ -279,3 +279,37 @@ func TestProgressTitle(t *testing.T) {
 		t.Errorf("movie: got %q, want %q", got, want)
 	}
 }
+
+// Episodes as Jellyfin sends them: series without season folders have no
+// season number (null or missing); their captions leave out the
+// (meaningless) numbers. Specials (season 0) keep theirs.
+func TestEpisodesWithoutSeason(t *testing.T) {
+	for _, c := range []struct {
+		json                string
+		title, label, numOK string
+	}{
+		{`{"Type":"Episode","SeriesName":"Maulwurf","ParentIndexNumber":null,"IndexNumber":14172619,"Name":"Die Quelle"}`,
+			"Maulwurf · Die Quelle", "Maulwurf – Die Quelle", "no"},
+		{`{"Type":"Episode","SeriesName":"Maulwurf","Name":"Die Kohle"}`,
+			"Maulwurf · Die Kohle", "Maulwurf – Die Kohle", "no"},
+		{`{"Type":"Episode","SeriesName":"Die Maus","ParentIndexNumber":0,"IndexNumber":1,"Name":"Weihnachten"}`,
+			"Die Maus · Season 0 · Episode 1 · Weihnachten", "Die Maus – S00E01 Weihnachten", "yes"},
+		{`{"Type":"Episode","SeriesName":"Die Maus","ParentIndexNumber":2,"IndexNumber":7,"Name":"Der Elefant"}`,
+			"Die Maus · Season 2 · Episode 7 · Der Elefant", "Die Maus – S02E07 Der Elefant", "yes"},
+	} {
+		var ep jellyfin.BaseItemDto
+		if err := json.Unmarshal([]byte(c.json), &ep); err != nil {
+			t.Fatal(err)
+		}
+		_, _, ok := seasonEpisode(&ep)
+		if got := map[bool]string{true: "yes", false: "no"}[ok]; got != c.numOK {
+			t.Errorf("%s: season number ok = %s, want %s", c.json, got, c.numOK)
+		}
+		if got := progressTitle(&ep); got != c.title {
+			t.Errorf("%s: progressTitle = %q, want %q", c.json, got, c.title)
+		}
+		if got := ItemLabel(&ep); got != c.label {
+			t.Errorf("%s: ItemLabel = %q, want %q", c.json, got, c.label)
+		}
+	}
+}

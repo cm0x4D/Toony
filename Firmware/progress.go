@@ -160,7 +160,8 @@ func progressASS(w, h int, pos, dur float64, title string) string {
 }
 
 // progressTitle is the line under the bar: "Series · Season 1 · Episode 3 ·
-// Episode title" for an episode, the title for a movie.
+// Episode title" for an episode ("Series · Episode title" without season
+// number), the title for a movie.
 func progressTitle(item *jellyfin.BaseItemDto) string {
 	if item == nil {
 		return ""
@@ -172,8 +173,9 @@ func progressTitle(item *jellyfin.BaseItemDto) string {
 	if s := item.GetSeriesName(); s != "" {
 		parts = append(parts, s)
 	}
-	parts = append(parts, fmt.Sprintf("Season %d", item.GetParentIndexNumber()),
-		fmt.Sprintf("Episode %d", item.GetIndexNumber()))
+	if s, e, ok := seasonEpisode(item); ok {
+		parts = append(parts, fmt.Sprintf("Season %d", s), fmt.Sprintf("Episode %d", e))
+	}
 	if n := item.GetName(); n != "" {
 		parts = append(parts, n)
 	}

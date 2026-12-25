@@ -141,7 +141,8 @@ func (l *Library) EpisodeAfter(ctx context.Context, seriesID, episodeID string) 
 	return &eps[0], nil
 }
 
-// episodes lists the regular episodes (no specials) in season/episode order.
+// episodes lists all episodes of a series, specials (season 0) included, in
+// Jellyfin's season/episode order.
 func (l *Library) episodes(ctx context.Context, seriesID string) ([]jellyfin.BaseItemDto, error) {
 	res, _, err := l.api.ShowAPI.GetEpisodes(ctx, seriesID).
 		UserId(l.userID).
@@ -151,16 +152,10 @@ func (l *Library) episodes(ctx context.Context, seriesID string) ([]jellyfin.Bas
 	if err != nil {
 		return nil, fmt.Errorf("list episodes: %w", err)
 	}
-	eps := res.Items[:0]
-	for _, ep := range res.Items {
-		if ep.GetParentIndexNumber() != 0 { // skip specials (season 0)
-			eps = append(eps, ep)
-		}
-	}
-	if len(eps) == 0 {
+	if len(res.Items) == 0 {
 		return nil, errors.New("series has no episodes")
 	}
-	return eps, nil
+	return res.Items, nil
 }
 
 // StreamURL returns a direct-play URL. Authentication is sent by mpv as an
@@ -197,8 +192,21 @@ func ResumeSeconds(item *jellyfin.BaseItemDto) float64 {
 	return float64(ud.GetPlaybackPositionTicks()) / ticksPerSecond
 }
 
-// ItemLabel formats "Series – S01E02 Title" for episodes and "Title (2004)"
-// for movies.
+// seasonEpisode returns an episode's season and episode number; ok is false
+// when it has no season number. That is the case for series whose files sit
+// in the series folder without season/episode numbering ("Series Unknown"
+// in Jellyfin); Jellyfin may still guess an episode number from the file
+// name (e.g. an ID in brackets), which is meaningless then.
+func seasonEpisode(item *jellyfin.BaseItemDto) (season, episode int32, ok bool) {
+	s, _ := item.GetParentIndexNumberOk()
+	if s == nil {
+		return 0, 0, false
+	}
+	return *s, item.GetIndexNumber(), true
+}
+
+// ItemLabel formats "Series – S01E02 Title" for episodes ("Series – Title"
+// without season number) and "Title (2004)" for movies.
 func ItemLabel(item *jellyfin.BaseItemDto) string {
 	if IsMovie(item) {
 		if y := item.GetProductionYear(); y > 0 {
@@ -206,6 +214,8 @@ func ItemLabel(item *jellyfin.BaseItemDto) string {
 		}
 		return item.GetName()
 	}
-	return fmt.Sprintf("%s – S%02dE%02d %s",
-		item.GetSeriesName(), item.GetParentIndexNumber(), item.GetIndexNumber(), item.GetName())
+	if s, e, ok := seasonEpisode(item); ok {
+		return fmt.Sprintf("%s – S%02dE%02d %s", item.GetSeriesName(), s, e, item.GetName())
+	}
+	return fmt.Sprintf("%s – %s", item.GetSeriesName(), item.GetName())
 }

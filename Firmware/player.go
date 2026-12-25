@@ -767,15 +767,24 @@ func (p *Player) hideLogo() {
 }
 
 // showEpisodeInfo shows "Season n · Episode m" and the episode title at the
-// bottom centre for infoDuration. Movies get no caption.
+// bottom centre for infoDuration; only the title for an episode without
+// season number. Movies get no caption.
 func (p *Player) showEpisodeInfo(item *jellyfin.BaseItemDto) {
 	if IsMovie(item) {
 		return
 	}
-	text := fmt.Sprintf(`{\an2\fs40\bord2\shad0\c&HFFFFFF&\3c&H000000&}Season %d · Episode %d`,
-		item.GetParentIndexNumber(), item.GetIndexNumber())
-	if name := item.GetName(); name != "" {
-		text += `\N{\fs30\c&HDDDDDD&}` + assEscape(name)
+	const style = `{\an2\fs40\bord2\shad0\c&HFFFFFF&\3c&H000000&}`
+	name := item.GetName()
+	var text string
+	if s, e, ok := seasonEpisode(item); ok {
+		text = style + fmt.Sprintf("Season %d · Episode %d", s, e)
+		if name != "" {
+			text += `\N{\fs30\c&HDDDDDD&}` + assEscape(name)
+		}
+	} else if name != "" {
+		text = style + assEscape(name)
+	} else {
+		return
 	}
 	if _, err := p.mpv.Call("osd-overlay", infoOverlayID, "ass-events", text); err != nil {
 		log.Printf("mpv overlay: %v", err)
