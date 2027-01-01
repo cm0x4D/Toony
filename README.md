@@ -192,9 +192,33 @@ the Micro-HDMI ports go through the holes and sit flush with the outside, as in 
 ![Check alignment of USB-C and Micro HDMI Ports on the back](Video/Step1.4.jpeg)
 
 
+## Step 2 - Back site of the Screen
 
+### Required Parts
 
+- 1x Screen (screen.stl)
+- 2x Heat Insert M2.5 x 3mm
+- 4x Heat Insert M4 x 4mm
+- 1x Yellow LED 3mm
+- 1x Push Button (PBS-110)
+- 1x PN532 NFC/RFID module V3
+- 2x M2.5 x 5mm Screw
 
+Press the two M2.5 heat-set inserts into the two bosses in the middle of the screen part, the same way as in Step 1. They will hold the NFC reader later.
+
+![Heat Inserts, LED and Power switch](Video/Step2.1.webp)
+
+Then press the four M4 heat-set inserts into the four corners. The screws that hold the case together go in there at the end.
+
+Push the LED into its small hole next to the button hole, from the inside. It should hold by itself; if it is loose, fix it with a drop of glue.
+
+Finally, screw the push button into its threaded hole. If the printed thread is too tight or not clean enough, cut it first with an M7 tap, so the button goes in easily and sits firmly.
+
+![RFID Reader and screws](Video/Step2.2.webp)
+
+Now mount the PN532 NFC reader on the two M2.5 inserts in the middle and fasten it with the two M2.5 × 5 mm screws, as in the animation. The red board lies flat on the bosses with the antenna side facing you. Place it with the 4-pin connector (GND, VCC, SDA, SCL) towards the push button, like in the picture.
+
+Set both DIP switches on the module to **off** (HSU mode) before you mount it. Don't tighten the screws too much: the board is thin and the inserts sit in plastic.
 
 ## Wiring the Electronics
 
