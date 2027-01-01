@@ -66,7 +66,7 @@ if ! plymouth-set-default-theme -R toony-splash; then
 fi
 
 # --- Services ----------------------------------------------------------------
-# A manual setup from the firmware README would get in the way.
+# A manual setup ("Installing Without the Package" in README.md) would get in the way.
 if [ -f /etc/systemd/system/toony.service ]; then
   echo "toony: WARNING: /etc/systemd/system/toony.service (manual install) overrides the package's service." >&2
   echo "       Remove it: sudo rm /etc/systemd/system/toony.service /usr/local/bin/toony" >&2
