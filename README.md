@@ -167,19 +167,31 @@ Press the four M2.5 heat-set inserts into the holes in the bottom of the back pa
 2. Put an insert on a hole, with the narrow end down, and press it in slowly and straight, without force, until it is flush with the surface.
 3. Let it cool for a few seconds before you take the iron away completely.
 
-![Pressing in the inserts](Video/Step1.1.png)
+![Pressing in the inserts](Video/Step1.1.webp)
 
 The two inserts next to the back wall are the hard ones: the wall is in the way of the iron. Hold the iron as upright as the wall allows and take your time, so the insert doesn't go in at an angle. 
 A long, thin tip makes it easier. If an insert sits crooked, reheat it and straighten it while it is still warm.
 
 Then put in the Raspberry Pi 5, with the cooler already mounted if you use one. 
 
-![Inserts pressed in](Video/Step1.2.png)
+![Mount the Raspberry Pi 5](Video/Step1.2.webp)
 
 The USB and network ports face the openings in the side wall, the power and HDMI ports the slots in the back wall. Fasten it to the inserts with the four M2.5 × 5 mm screws. Tighten them gently: 
 the inserts sit in plastic.
 
 There is little space for a screwdriver at the two screws next to the back wall. If you have trouble reaching them, use a loose screwdriver bit instead and turn it with your fingers.
+
+Before you tighten the screws completely, check that the ports line up with the case. At the side, the network port and the four USB ports must sit centred in their openings, without touching the 
+edges, so that plugs go in easily:
+
+![Check aligment of Ethernet and USB Ports at the side](Video/Step1.3.jpeg)
+
+At the back, the USB-C power port and the two Micro-HDMI ports must line up with their holes. The wall is thick there and the fit is tight: push the Raspberry Pi firmly towards the back wall until 
+the Micro-HDMI ports go through the holes and sit flush with the outside, as in the picture. Then tighten the screws.
+
+![Check alignment of USB-C and Micro HDMI Ports on the back](Video/Step1.4.jpeg)
+
+
 
 
 
