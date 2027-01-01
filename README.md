@@ -151,7 +151,38 @@ If you like, you can also sand the other parts for a smoother finish, or even pa
 
 # Assembling Toony
 
-_Coming soon, I first have to figure out Fusion Animations for the guide..._
+## Step 1 - Mount Raspberry Pi into Case
+
+### Required Parts
+
+- 1x Back of the case (Back.stl)
+- 1x Raspberry Pi 5
+- 1x Raspberry Pi 5 cooler (optional)
+- 4x Heat Insert M2.5 x 3mm
+- 4x Screw M2.5 x 5mm
+
+Press the four M2.5 heat-set inserts into the holes in the bottom of the back part with a soldering iron:
+
+1. Set the soldering iron a little above the printing temperature of your filament. A special tip for heat-set inserts helps, but a normal conical tip works too.
+2. Put an insert on a hole, with the narrow end down, and press it in slowly and straight, without force, until it is flush with the surface.
+3. Let it cool for a few seconds before you take the iron away completely.
+
+![Pressing in the inserts](Video/Step1.1.png)
+
+The two inserts next to the back wall are the hard ones: the wall is in the way of the iron. Hold the iron as upright as the wall allows and take your time, so the insert doesn't go in at an angle. 
+A long, thin tip makes it easier. If an insert sits crooked, reheat it and straighten it while it is still warm.
+
+Then put in the Raspberry Pi 5, with the cooler already mounted if you use one. 
+
+![Inserts pressed in](Video/Step1.2.png)
+
+The USB and network ports face the openings in the side wall, the power and HDMI ports the slots in the back wall. Fasten it to the inserts with the four M2.5 × 5 mm screws. Tighten them gently: 
+the inserts sit in plastic.
+
+There is little space for a screwdriver at the two screws next to the back wall. If you have trouble reaching them, use a loose screwdriver bit instead and turn it with your fingers.
+
+
+
 
 ## Wiring the Electronics
 
