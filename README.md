@@ -151,9 +151,105 @@ If you like, you can also sand the other parts for a smoother finish, or even pa
 
 # Assembling Toony
 
-_Coming soon, I first have to figure out Fusion Animations for the guide..._
+## Mount Raspberry Pi into Case
+
+### Required Parts
+
+- 1x Back of the case (Back.stl)
+- 1x Raspberry Pi 5
+- 1x Raspberry Pi 5 cooler (optional)
+- 4x Heat Insert M2.5 x 3mm
+- 4x Screw M2.5 x 5mm
+
+Press the four M2.5 heat-set inserts into the holes in the bottom of the back part with a soldering iron:
+
+1. Set the soldering iron a little above the printing temperature of your filament. A special tip for heat-set inserts helps, but a normal conical tip works too.
+2. Put an insert on a hole, with the narrow end down, and press it in slowly and straight, without force, until it is flush with the surface.
+3. Let it cool for a few seconds before you take the iron away completely.
+
+![Pressing in the inserts](Video/Step1.1.webp)
+
+The two inserts next to the back wall are the hard ones: the wall is in the way of the iron. Hold the iron as upright as the wall allows and take your time, so the insert doesn't go in at an angle. 
+A long, thin tip makes it easier. If an insert sits crooked, reheat it and straighten it while it is still warm.
+
+Then put in the Raspberry Pi 5, with the cooler already mounted if you use one. 
+
+![Mount the Raspberry Pi 5](Video/Step1.2.webp)
+
+The USB and network ports face the openings in the side wall, the power and HDMI ports the slots in the back wall. Fasten it to the inserts with the four M2.5 × 5 mm screws. Tighten them gently: 
+the inserts sit in plastic.
+
+There is little space for a screwdriver at the two screws next to the back wall. If you have trouble reaching them, use a loose screwdriver bit instead and turn it with your fingers.
+
+Before you tighten the screws completely, check that the ports line up with the case. At the side, the network port and the four USB ports must sit centred in their openings, without touching the 
+edges, so that plugs go in easily:
+
+![Check aligment of Ethernet and USB Ports at the side](Video/Step1.3.jpeg)
+
+At the back, the USB-C power port and the two Micro-HDMI ports must line up with their holes. The wall is thick there and the fit is tight: push the Raspberry Pi firmly towards the back wall until 
+the Micro-HDMI ports go through the holes and sit flush with the outside, as in the picture. Then tighten the screws.
+
+![Check alignment of USB-C and Micro HDMI Ports on the back](Video/Step1.4.jpeg)
+
+
+## Back site of the Screen
+
+### Required Parts
+
+- 1x Screen (Screen.stl)
+- 2x Heat Insert M2.5 x 3mm
+- 4x Heat Insert M4 x 4mm
+- 1x Yellow LED 3mm
+- 1x Push Button (PBS-110)
+- 1x PN532 NFC/RFID module V3
+- 2x M2.5 x 5mm Screw
+
+Press the two M2.5 heat-set inserts into the two bosses in the middle of the screen part, the same way as in Step 1. They will hold the NFC reader later.
+
+![Heat Inserts, LED and Power switch](Video/Step2.1.webp)
+
+Then press the four M4 heat-set inserts into the four corners. The screws that hold the case together go in there at the end.
+
+Push the LED into its small hole next to the button hole, from the inside. It should hold by itself; if it is loose, fix it with a drop of glue.
+
+Finally, screw the push button into its threaded hole. If the printed thread is too tight or not clean enough, cut it first with an M7 tap, so the button goes in easily and sits firmly.
+
+![RFID Reader and screws](Video/Step2.2.webp)
+
+Now mount the PN532 NFC reader on the two M2.5 inserts in the middle and fasten it with the two M2.5 × 5 mm screws, as in the animation. The red board lies flat on the bosses with the antenna side facing you. Place it with the 4-pin connector (GND, VCC, SDA, SCL) towards the push button, like in the picture.
+
+Set both DIP switches on the module to **off** (HSU mode) before you mount it. Don't tighten the screws too much: the board is thin and the inserts sit in plastic.
+
+## Front of the Screen
+
+### Required Parts
+
+- 1x Screen (Screen.stl)
+- 1x Sticker (Inlay.png)
+- 1x TV Screen (TV Screen.stl)
+- 2x Knob (Knob.stl)
+- Glue
+
+First insert the sticker through the cartridge slot on top and slide it all the way down. Only then peel off the backing and press it in place, so it sits straight. Tweezers help to position it.
+
+![Sticker, TV Screen and Knobs](Video/Step3.webp)
+
+Then glue the TV Screen border and the two knobs onto the front of the screen.
+
+> **Note:** the knobs were meant to turn, but the mechanism for that doesn't work yet, so I glued them. If you find a way to make them turn, I'd be happy to add it: open an issue or a pull request.
+
+Before you can screw the screen, the front and the back together, you have to wire the electronics. That comes next.
 
 ## Wiring the Electronics
+
+### Required Parts
+
+- The assembled back and screen from Steps 1 and 2 (Raspberry Pi, push button, LED and PN532 NFC reader)
+- 1x Resistor 220 Ω (220–330 Ω works too)
+- 8x Female jumper wire: 2 for the push button, 2 for the LED and 4 for the NFC reader
+- 1x 2-pin 2.54 mm pin header for J2 (or solder the button's wires directly)
+- Soldering iron and solder
+- Heat-shrink tubing or insulating tape, to cover the resistor and the soldered LED and button legs
 
 > **Safety:** always shut Toony down and unplug the power supply before soldering or connecting wires to the Raspberry Pi. Never connect the LED to 3.3 V without its resistor.
 
@@ -162,6 +258,9 @@ _Coming soon, I first have to figure out Fusion Animations for the guide..._
 The Raspberry Pi 5 has two unused solder holes labelled **J2** between the USB-C power connector and the battery connector (`BAT`). They are connected to the Pi's own power button, so the external button needs no setup.
 
 1. Solder a 2-pin 2.54 mm header into the J2 holes from the top and check both joints for a solder bridge. You can also solder the button's wires directly into the holes.
+
+![Wiring the Power Button](Video/WiringPowerButton.png)
+
 2. Connect the push button (a normally open, momentary button) to the header. The orientation doesn't matter.
 3. Test it:
    - **Short press while running:** Toony shuts down cleanly.
@@ -172,23 +271,40 @@ The Raspberry Pi 5 has two unused solder holes labelled **J2** between the USB-C
 
 The LED is connected to the 3.3 V pin, with a 220–330 Ω resistor in series. With **Full power off** set (see [Change the System Settings](#2-change-the-system-settings)), the LED goes out when Toony shuts down.
 
+![Wiring the Power LED](Video/WiringLED.png)
+
 | LED leg | In between | Raspberry Pi pin |
 | :--- | :--- | :--- |
-| Anode (+, longer leg) | 220–330 Ω resistor | Pin 17 (3.3 V) |
-| Cathode (−, shorter leg, flat side) | – | Pin 9 (GND) |
+| Anode (+, longer leg) | 220–330 Ω resistor | Pin 1 (3.3 V) |
+| Cathode (−, shorter leg, flat side) | – | Pin 6 (GND) |
 
-Pins 17 and 9 keep pins 1 and 6 free for the NFC reader.
+The LED uses pins 1 and 6, so pins 9 and 17 stay free for the NFC reader.
 
 ### NFC Reader (PN532)
 
 Set both DIP switches on the PN532 module to **off** (HSU mode, the serial interface) and connect it to **3.3 V**, never 5 V:
 
+![Wiring the RFID Reader](Video/WiringRFID.png)
+
 | PN532 | Raspberry Pi pin | Signal |
 | :--- | :--- | :--- |
-| GND | Pin 6 | Ground |
-| VCC | Pin 1 (3.3 V) | Power |
+| GND | Pin 9 | Ground |
+| VCC | Pin 17 (3.3 V) | Power |
 | SDA / TXD | Pin 10 (GPIO 15, RXD0) | Module sends → Pi receives |
 | SCL / RXD | Pin 8 (GPIO 14, TXD0) | Module receives ← Pi sends |
+
+### Control Wiring
+
+> **Warning:** wrong wiring can destroy the Raspberry Pi, the NFC reader or the LED. A wire on 5 V instead of 3.3 V, or a short between power and ground, is enough. Check every wire again before you power Toony on for the first time.
+
+The picture below shows all the wires Toony needs. Compare it with your wiring, wire by wire:
+
+![Control Wiring](Video/Wiring.png)
+
+- **Push button:** two wires to the J2 header.
+- **LED:** pin 1 (3.3 V) through the resistor to the longer leg, and pin 6 (GND) to the shorter leg.
+- **NFC reader:** VCC to pin 17 (3.3 V), GND to pin 9, TXD to pin 10 and RXD to pin 8. TX and RX are crossed.
+- No wire goes to a 5 V pin (pins 2 and 4).
 
 # Installing the Firmware
 
@@ -287,6 +403,27 @@ To update Toony later, download the newest release and install it the same way. 
 To set Toony up by hand or build the firmware yourself, see [Building and Modifying the Firmware](#building-and-modifying-the-firmware).
 
 If Jellyfin is not in the same network as Toony, see [Reaching Jellyfin Through a VPN (WireGuard)](#reaching-jellyfin-through-a-vpn-wireguard).
+
+## Closing the case
+
+### Required Parts
+
+- 1x Back with the Raspberry Pi (Step 1)
+- 1x Front (Front.stl)
+- 1x Screen with the NFC reader, push button and LED (Steps 2 and 3)
+- 1x microSD card with Raspberry Pi OS and Toony installed
+- 4x Screw M4 × 65 mm
+- 1x Cartridge, to test the slot
+
+Before you close the case, put the microSD card into the Raspberry Pi. Once the case is closed, the slot is hard to reach.
+
+![Closing the case](Video/Step4.webp)
+
+Put the front onto the back, then place the screen on the front. Make sure no wire gets pinched between the parts.
+
+Before you screw everything together, insert a cartridge to check that it slides into the slot easily and all the way down. If it sticks, take the screen off and sand the slot a little more (see [Printing and Finishing the Parts](#printing-and-finishing-the-parts)).
+
+Finally, close the case with the four M4 × 65 mm screws, which go into the M4 inserts in the corners of the screen. Tighten them evenly and gently: the inserts sit in plastic.
 
 # Configuration
 
